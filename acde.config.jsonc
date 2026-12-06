@@ -1,27 +1,144 @@
 {
   "$schema": "./acde.config.schema.json",
-  // A window app: a plain web page (index.html), with an optional backend in server.ts. System features come from
-  // acde:* modules (import { fs } from 'acde:fs'), granted by capabilities. For editor types write
-  // /// <reference types="@acde/api/app" /> (the app modules; shell modules are only for desktops and their own apps).
   "type": "app",
-  "id": "my-app",
-  "label": "My App",
-  // icon: a freedesktop icon name (application-x-executable, accessories-calculator …) or an .svg / .png in the project (like "icon.svg"),
-  // copied into the package at build time.
-  "icon": "application-x-executable",
+  "id": "ytdlp",
+  "label": "yt-dlp 下载器",
+  "icon": "icon.svg",
   "entry": "index.html",
-  // capabilities: the system features the app uses. "fs": true gives the app's private folder and the folders the user
-  // picks for it; name public places in fs.roots, and declaring one is what gives the app access to it:
-  // "fs": { "roots": ["documents"] }
-  // (desktop, documents, downloads, music, pictures, videos).
-  "capabilities": {},
-  // optional: capabilities the app can run without; they are not imported statically but taken with
-  // await import('acde:<name>'), which rejects where the platform lacks them.
-  "optional": [],
-  // services: desktop services the app uses (import 'acde:<name>'); not the name of a system module.
-  "services": [],
-  // requests: the private requests the app accepts (another app calls open('my-app', { kind: '<name>' }));
-  // schemes: the URL schemes whose links it opens (lower case, without the colon).
+  "size": [1080, 760],
+  "multiple": true,
+  "capabilities": {
+    "fs": { "roots": ["downloads"] },
+    "openFiles": true
+  },
+  "backend": {
+    "entry": "server.ts",
+    "port": 3000,
+    "files": ["vendor/linux-x64", "vendor/manifest.json", "samples"]
+  },
   "requests": [],
-  "schemes": []
+  "schemes": ["http", "https"],
+  "actions": [
+    {
+      "name": "probe_video",
+      "description": "解析一个视频网址，返回标题、时长和可选格式列表（不下载）。参数 url 是 http/https 网址，也可以是应用自带测试视频的地址。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "description": "要解析的视频网址" }
+        },
+        "required": ["url"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "title": { "type": "string" },
+          "duration": { "type": "number" },
+          "formats": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "label": { "type": "string" },
+                "kind": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "annotations": { "readOnly": true, "toolRisk": "readOnly" }
+    },
+    {
+      "name": "download_video",
+      "description": "把网址里的视频下载成 MP4 存到本机下载目录，返回保存的文件名和路径。formatId 留空表示最佳画质；download_audio 用来只取音频。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "description": "视频网址" },
+          "formatId": { "type": "string", "description": "probe_video 返回的格式 id，留空取最佳画质" }
+        },
+        "required": ["url"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "path": { "type": "string" },
+          "root": { "type": "string" },
+          "size": { "type": "number" }
+        }
+      },
+      "annotations": { "destructive": false, "toolRisk": "risky" },
+      "longRunning": true
+    },
+    {
+      "name": "download_audio",
+      "description": "只下载网址里的音频并存成 MP3 文件，返回文件名和路径。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "description": "视频网址" }
+        },
+        "required": ["url"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "path": { "type": "string" },
+          "root": { "type": "string" },
+          "size": { "type": "number" }
+        }
+      },
+      "annotations": { "destructive": false, "toolRisk": "risky" },
+      "longRunning": true
+    },
+    {
+      "name": "list_downloads",
+      "description": "列出这台机器上下载过的文件，按时间从新到旧，返回文件名、大小和下载时间。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "limit": { "type": "number", "description": "最多返回几条，默认 20" }
+        }
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "size": { "type": "number" },
+                "createdAt": { "type": "number" },
+                "path": { "type": "string" }
+              }
+            }
+          }
+        }
+      },
+      "annotations": { "readOnly": true, "toolRisk": "readOnly" }
+    },
+    {
+      "name": "open_download",
+      "description": "用系统里对应的播放器打开一个已下载的文件。参数 name 是 list_downloads 返回的文件名。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "description": "已下载文件的文件名" }
+        },
+        "required": ["name"]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "opened": { "type": "boolean" }
+        }
+      },
+      "annotations": { "destructive": false, "toolRisk": "readOnly" }
+    }
+  ]
 }

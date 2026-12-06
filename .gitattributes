@@ -1,0 +1,9 @@
+* text=auto eol=lf
+
+# bundled programs and media: never touch their bytes
+vendor/** binary
+samples/*.mp4 binary
+samples/*.jpg binary
+docs/*.png binary
+
+package-lock.json -diff

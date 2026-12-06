@@ -1,0 +1,17 @@
+{
+  "platform": "linux-x64",
+  "yt-dlp": {
+    "version": "2026.12.06",
+    "file": "linux-x64/yt-dlp",
+    "bytes": 41146552,
+    "sha256": "babeaad74de6d6457ea026b3934fff8de57e0d65a353d93895957af07c427046",
+    "source": "https://github.com/yt-dlp/yt-dlp/releases/download/2026.12.06/yt-dlp_linux"
+  },
+  "ffmpeg": {
+    "version": "release-amd64-static",
+    "file": "linux-x64/ffmpeg",
+    "bytes": 79826272,
+    "sha256": "e7e7fb30477f717e6f55f9180a70386c62677ef8a4d4d1a5d948f4098aa3eb99",
+    "source": "https://johnvansickle.com/ffmpeg/releases/ffmpeg-release-amd64-static.tar.xz"
+  }
+}

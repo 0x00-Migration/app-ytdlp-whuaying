@@ -1,2 +1,7 @@
 node_modules/
 .acde/
+.data/
+
+# Local development helpers: Windows builds of yt-dlp / ffmpeg used only on the dev machine.
+# The package ships the Linux x64 programs in vendor/linux-x64/.
+dev-tools/

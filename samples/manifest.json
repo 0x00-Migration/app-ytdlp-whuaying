@@ -1,0 +1,16 @@
+[
+  {
+    "file": "test-pattern.mp4",
+    "title": "测试图案与提示音（12 秒）",
+    "duration": 12,
+    "width": 640,
+    "height": 360
+  },
+  {
+    "file": "countdown.mp4",
+    "title": "彩条与倒计时（8 秒）",
+    "duration": 8,
+    "width": 640,
+    "height": 360
+  }
+]
