@@ -556,7 +556,11 @@ td.col-pick input { margin: 0; accent-color: var(--accent); }
 
 .sample-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 
-.sample-url { font: 11px/1.4 var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sample-url { font: 11px/1.4 var(--mono); color: var(--faint); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
+
+/* The address shrinks, the button keeps its words on one line: in a narrow window the pair
+   used to push "用这个地址" past the card edge and break it into two lines. */
+.sample-foot .ghost { flex: none; white-space: nowrap; }
 
 /* ---------------------------------------------------------------- footer */
 

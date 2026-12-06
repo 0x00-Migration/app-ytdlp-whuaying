@@ -6,7 +6,7 @@
     "dev": "acdev dev",
     "build": "acdev build",
     "check": "acdev check",
-    "test": "acdev test",
+    "test": "acdev test --workers 1",
     "vendor": "node scripts/fetch-vendor.mjs"
   },
   "devDependencies": {

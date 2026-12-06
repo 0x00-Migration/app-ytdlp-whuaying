@@ -138,6 +138,7 @@ bun install          # 仓库按 Bun 1.4 锁定（bun.lock）；npm install 也�
 bun run check        # acdev check：配置与入口
 bun run dev          # acdev dev：起窗口，改代码自动重建
 bun run build        # acdev build：产出安装包（.acde/）
+bun run test         # acdev test --workers 1：端到端用例（需要 Bun 1.4+ 与 acdev 的运行时）
 bun run vendor       # 重新下载 vendor/ 里的二进制（默认只取 linux-x64）
 ```
 
@@ -156,6 +157,28 @@ bun run vendor       # 重新下载 vendor/ 里的二进制（默认只取 linux
 - `.acde-sdk/` 是随 acdev 分发的类型声明，按平台要求入库，不要手改
 - 后端用 `backend.lifetime: "app"`：所有窗口共用一个后端，一个窗口在下载时开另一个窗口或刷新页面，任务继续跑、历史看到的是同一份
 
+## 测试
+
+`e2e/ytdlp.e2e.ts` 用 acdev 的端到端能力（Playwright 风格的选择器与断言），每条用例一个全新的 `HOME`：下载目录与 localStorage 都是空的，用例之间看不到对方的文件。素材只用随包的 `samples/`，后端自己出流，所以**不联网也能跑**，一遍约 1–2 分钟。
+
+| 用例 | 对应验收 |
+| --- | --- |
+| 解析自带测试视频后列出标题和可选格式 | ① 贴网址列出标题和可选格式 |
+| 选一个格式下载，进度走到完成，文件出现在历史里 | ② 选格式下载 + ③ 历史（并用总管 action `list_downloads` 复核同一文件） |
+| 只下载音频，存成 MP3 | ③ MP3，并检查历史里那条是 MP3、能点"打开" |
+| 删除要按两次，第一下只是问一句 | ④ 历史条目的删除确认 |
+| 不是网址时给一句人话，不调用 yt-dlp | 输入校验兜底 |
+
+```sh
+bun run test      # = acdev test --workers 1
+```
+
+- 用 `--workers 1`：每个会话都要把 116 MB 随包程序拷一份、再起两个 `--version` 探测，四个会话并行时启动会拖到一分钟以上（在 Windows 上实测），串行反而快
+- Windows 上跑测试同样要靠 `PATH` 里的 `yt-dlp.exe`（随包的是 Linux 版），把 `dev-tools/win32-x64` 加到 `PATH` 前即可；Linux 上直接用随包程序
+- 我给每条用例都放宽到 150 秒：会话启动计入用例时间，冷启动那次可能十几秒
+
+最近两遍：`5 pass / 0 fail`，连跑两遍都过。
+
 ## 踩过的坑
 
 迁移里真实遇到、并且已经在代码里处理掉的问题，按"症状 → 原因 → 做法"记下来：
@@ -167,6 +190,9 @@ bun run vendor       # 重新下载 vendor/ 里的二进制（默认只取 linux
 5. **`acde:open` 在 dev 会话返回 501**（`apps.open is not supported in this session`）。做法：`openSaved()` 捕获 501，回落后端 `/api/open`，在下载目录里定位文件后用系统默认程序拉起；在 Dopame OS 上仍然优先走原生 `acde:open`。
 6. **直链视频的格式表里出现"音频格式"**。`-J` 对 generic 直链返回 `vcodec/acodec` 为 `null`，早先按"没有视频编码就是音频"判断会误判。做法：`classifyFormat()` 先按编码判，未知再看扩展名；`heightOf()` 兼容 `resolution: "640x360"` 这种写法。
 7. **进度条在小窗口里被挤出视口**。做法：`showProgress()` 里 `scrollIntoView({ block: 'end' })`。
+8. **"确认删除"只改了文字，没改无障碍名字**。删除按钮先设了 `aria-label="删除 xxx"`，按下后只换 `textContent`；读屏软件和端到端测试读到的仍是"删除"，第二次按下的语义就丢了。做法：标签跟着文字一起改（`labelDelete()`），4 秒后复位时也改回来。
+9. **表格行不是可点的盒子**。给 `<tr>` 写点击处理没问题，但端到端里点 `tr` 会报 `the element is not displayed`（这个渲染器里行本身没有盒子）。做法：测试点单元格，点击冒泡到行。同理，单选按钮被样式化单元格盖住，`check()` 会报 `covered by another element`。
+10. **窄窗口里"用这个地址"被挤出卡片**。地址是 `nowrap` 但没 `min-width: 0`，在 flex 里不肯收缩，把按钮挤成两行还溢出边框。做法：让地址 `flex: 0 1 auto; min-width: 0`（省略号截断），按钮 `flex: none; white-space: nowrap`。这条是端到端截图里发现的。
 
 ## 已知限制
 

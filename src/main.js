@@ -330,7 +330,10 @@ function historyItem(entry) {
   const deleteButton = document.createElement('button')
   deleteButton.type = 'button'
   deleteButton.textContent = t('deleteFile')
-  deleteButton.setAttribute('aria-label', `${t('deleteFile')} ${entry.path}`)
+  // The label carries the question too: the visible word changes to 确认删除, and a screen
+  // reader (and a test) must hear the same thing, or the second press looks like the first.
+  const labelDelete = () => deleteButton.setAttribute('aria-label', `${deleteButton.textContent} ${entry.path}`)
+  labelDelete()
   let armed = false
   let timer = 0
   deleteButton.addEventListener('click', async () => {
@@ -338,10 +341,12 @@ function historyItem(entry) {
       armed = true
       deleteButton.textContent = t('deleteAgain')
       deleteButton.classList.add('danger')
+      labelDelete()
       timer = setTimeout(() => {
         armed = false
         deleteButton.textContent = t('deleteFile')
         deleteButton.classList.remove('danger')
+        labelDelete()
       }, 4000)
       return
     }
