@@ -143,8 +143,30 @@ bun run vendor       # 重新下载 vendor/ 里的二进制（默认只取 linux
 
 - 需要 acdev 1.2.3 及以上（CI 用 `acdev check --platform linux` + `acdev build`）；应用后端在 Bun 上跑，前端是原生 ES 模块，没有打包步骤
 - **Windows 上开发**：`vendor/linux-x64/` 里的程序在这里跑不了，把 Windows 版 `yt-dlp.exe` 放到 `dev-tools/win32-x64/`（已在 `.gitignore` 里），启动 `acdev dev` 时把它加到 `PATH` 前；没有随包二进制时后端会退到 `PATH`。ffmpeg 用系统里的即可
-- `acdev build` 会提示"backend 约 116 MB"：这是清单要求随包 yt-dlp（41 MB）加 ffmpeg（80 MB）的必然结果，不是多带了文件
+- `acdev build` 会提示"backend 约 116 MB"：这是清单要求随包 yt-dlp 加 ffmpeg 的必然结果，不是多带了文件。账单如下（`vendor/manifest.json` 里每个文件的字节数与 SHA-256 都可复核）
+
+  | 部分 | 大小 | 说明 |
+  | --- | --- | --- |
+  | `vendor/linux-x64/yt-dlp` | 39.2 MiB | 上游 2026.12.06 的官方单文件构建，静态 |
+  | `vendor/linux-x64/ffmpeg` | 76.1 MiB | johnvansickle 的 static 构建，音视频合流与转 MP3 都要它 |
+  | `samples/` | 0.9 MiB | 两个自带测试视频与封面，无网也能验收 |
+  | ≠ 应用代码 | 84 KiB（85,738 字节） | 后端 `server.ts` 与手写前端，没有框架、没有运行时依赖 |
+
+  想再瘦只能换更小的 ffmpeg 构建（比如裁掉编码器的精简版），代价是转 MP3 的兼容性，本次按"离线可用"优先保留完整版。
 - `.acde-sdk/` 是随 acdev 分发的类型声明，按平台要求入库，不要手改
+- 后端用 `backend.lifetime: "app"`：所有窗口共用一个后端，一个窗口在下载时开另一个窗口或刷新页面，任务继续跑、历史看到的是同一份
+
+## 踩过的坑
+
+迁移里真实遇到、并且已经在代码里处理掉的问题，按"症状 → 原因 → 做法"记下来：
+
+1. **进度一直 0%，然后直接 100%**。`--print` 隐含 `--quiet`，会把 `[download] …%` 这类进度行一起关掉，只剩最后一行文件路径。做法：显式加 `--progress`，并补 `--progress-template postprocess:PP\|%(progress.status)s` 拿到后处理阶段的开始/结束，前端再把 `DL\|…`、`PP\|…`、`FILE:…` 三类行分别解析。
+2. **`ERROR: Postprocessing: ffmpeg not found`**。`--ffmpeg-location ffmpeg` 传裸名字不认。做法：先在 `PATH` 里搜出绝对路径（`onPath()`）再传；没有随包 ffmpeg 时也能用系统里的。
+3. **在 Windows 上提交，Linux 上 Permission denied**。Windows 文件没有可执行位，`acdev build` 会把程序按 644 拷进包，到 Dopame OS 上 `spawn` 直接 EACCES。做法是双保险：仓库里两个程序存成 `100755`（`git update-index --chmod=+x vendor/linux-x64/yt-dlp vendor/linux-x64/ffmpeg`，用 `git ls-files -s` 可核对），后端启动时再 `chmod 0o755` 一次（只读包上失败就跳过，交给后面的 `--version` 探测报原因）。
+4. **Windows 上改代码后重建失败 `EBUSY/EPERM unlink`**。dev 构建会把 `vendor/win32-x64/yt-dlp.exe` 拷进 dev 的 backend 目录，进程正跑着就删不掉。做法：Windows 版二进制移到 `dev-tools/win32-x64/`（`backend.files` 只声明 linux 侧），dev 时把它加进 `PATH`，后端找不到随包程序就退到 `PATH`。
+5. **`acde:open` 在 dev 会话返回 501**（`apps.open is not supported in this session`）。做法：`openSaved()` 捕获 501，回落后端 `/api/open`，在下载目录里定位文件后用系统默认程序拉起；在 Dopame OS 上仍然优先走原生 `acde:open`。
+6. **直链视频的格式表里出现"音频格式"**。`-J` 对 generic 直链返回 `vcodec/acodec` 为 `null`，早先按"没有视频编码就是音频"判断会误判。做法：`classifyFormat()` 先按编码判，未知再看扩展名；`heightOf()` 兼容 `resolution: "640x360"` 这种写法。
+7. **进度条在小窗口里被挤出视口**。做法：`showProgress()` 里 `scrollIntoView({ block: 'end' })`。
 
 ## 已知限制
 

@@ -14,6 +14,9 @@
   "backend": {
     "entry": "server.ts",
     "port": 3000,
+    // One backend for all windows: a download started in one window keeps running when
+    // another window is opened or the page is reloaded, and the history reads the same.
+    "lifetime": "app",
     "files": ["vendor/linux-x64", "vendor/manifest.json", "samples"]
   },
   "requests": [],

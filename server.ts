@@ -9,7 +9,7 @@
 // them into its own folders with `acde:fs`.
 
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { chmodSync, existsSync } from 'node:fs'
 import { mkdir, open, readdir, rm, stat } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, extname, join } from 'node:path'
@@ -44,7 +44,20 @@ function onPath(name: string): string | null {
 function bundledTool(name: 'yt-dlp' | 'ffmpeg'): Tool {
   const bundled = join(VENDOR, name + EXE)
   const there = existsSync(bundled)
-  if (there) return { path: bundled, source: 'vendor', ok: false, version: null, detail: null }
+  if (there) {
+    // The package is built on whatever machine runs `acdev build`, and Windows keeps no
+    // executable bit at all, so a package can arrive here with the program at 644 and
+    // `spawn` then fails with EACCES. The repository stores both programs as 100755; this
+    // chmod is the second lock, for a build that lost the bit on the way.
+    if (process.platform !== 'win32') {
+      try {
+        chmodSync(bundled, 0o755)
+      } catch {
+        // Read-only package: nothing to fix here, and probing below reports what is wrong.
+      }
+    }
+    return { path: bundled, source: 'vendor', ok: false, version: null, detail: null }
+  }
   return { path: onPath(name + EXE) ?? name, source: 'path', ok: false, version: null, detail: null }
 }
 
