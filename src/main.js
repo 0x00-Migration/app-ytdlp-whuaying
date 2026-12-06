@@ -197,7 +197,9 @@ function renderProgress(job) {
   add(t(STAGE_KEYS[job.stage] ?? 'stageDownloading'))
   if (job.total) add(`${formatBytes(job.downloaded)} / ${formatBytes(job.total)}`)
   else if (job.downloaded) add(formatBytes(job.downloaded))
-  if (job.speed > 0) add(t('speedUnit', { value: (job.speed / 1048576).toFixed(1) }))
+  // Keep one slot for the speed even before it is known, so the line does not jump when it
+  // starts; yt-dlp reports nothing for the first moments of a download.
+  add(job.speed > 0 ? t('speedUnit', { value: (job.speed / 1048576).toFixed(1) }) : '—')
   if (job.eta > 0 && job.state !== 'done') add(t('etaLeft', { value: formatClock(job.eta) }))
 }
 
