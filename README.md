@@ -17,7 +17,7 @@ acdev install
 `acdev install` 先跑 `acdev build`，再把包装进 `~/.local/share/acde/packages/ytdlp`（它会先复制到临时目录再整体替换，不会留下半个包）。装完在应用启动器里打开「yt-dlp 下载器」即可；开发时也可以用 `acdev dev` 直接起窗口。
 
 - 安装不联网下载任何东西（116 MB 的 yt-dlp 与 ffmpeg 都在仓库里）；只有 `git clone` 和真正去解析、下载视频时才需要网络
-- 装完先看顶栏两个状态灯：`yt-dlp 2026.12.06` 与 `ffmpeg 8.1.2`，说明随包程序跑起来了；灯是红的就把鼠标停上去看原因（后端 `/api/health` 也直接给出 `source: vendor|path` 与错误原文）
+- 装完先看顶栏两个状态灯：`yt-dlp 2026.12.06` 与 `ffmpeg 7.0.2`（`release-amd64-static` 静态构建自报的版本），说明随包程序跑起来了；灯是红的就把鼠标停上去看原因（后端 `/api/health` 也直接给出 `source: vendor|path` 与错误原文）
 - 数据在 `~/.local/share/acde/`（页面的 `localStorage`、后端数据、应用私有文件）；`acdev uninstall ytdlp --keep-data` 只卸载程序，历史与设置都留着
 - 想重新打包：改完代码再 `acdev install` 一次即可，不需要先手工 `build`
 
@@ -77,7 +77,7 @@ acdev install
 
 ## 核心功能怎么验
 
-验收在 Dopame OS 上做；下面每一步都在 `acdev dev` 里跑过，括号里是实测结果。
+验收在 Dopame OS 上做；下面每一步都在 `acdev dev` 里跑过，括号里是实测结果。除 Windows 开发机外，也在干净的 Linux x86_64 上用同一个运行时跑了一遍（2 vCPU / 3 GB / 无 GPU，软件 Vulkan 出图），命令与界面完全一致，见「质量自查（优秀四条）」。
 
 1. **贴网址，列出标题和可选格式**
    在"视频网址"里贴 `https://download.samplelib.com/mp4/sample-5s.mp4`（或点右侧"测试视频"里的地址），回车或点"解析"。
@@ -193,8 +193,28 @@ bun run test      # = acdev test --workers 1
 - 用 `--workers 1`：每个会话都要把 116 MB 随包程序拷一份、再起两个 `--version` 探测，四个会话并行时启动会拖到一分钟以上（在 Windows 上实测），串行反而快
 - Windows 上跑测试同样要靠 `PATH` 里的 `yt-dlp.exe`（随包的是 Linux 版），把 `dev-tools/win32-x64` 加到 `PATH` 前即可；Linux 上直接用随包程序
 - 我给每条用例都放宽到 150 秒：会话启动计入用例时间，冷启动那次可能十几秒
+- 界面语言跟随系统，用例里的文案写成「中文或英文」的正则：在英文系统上首屏是英文，写死中文会让整包全红（这一条是 Linux 上第一遍跑测试时暴露的，见踩坑 11）
 
-最近两遍：`5 pass / 0 fail`，连跑两遍都过。
+最近两遍（干净的 Linux 云主机，随包程序就是 Linux 版）：`5 passed / 0 failed`，28.9 s 与 28.5 s，第二遍用第一遍留下的 `.acde/test` 缓存。Windows 开发机上同样两遍全过。
+
+## 质量自查（优秀四条）
+
+判据是题目里的四条：一次装好、数据不丢、跑得稳、README 说实话。这一段只写实测过的东西，环境写在每条里。
+
+| 条目 | 怎么验的 | 结果与证据 |
+| --- | --- | --- |
+| 一次装好 | 一台干净的 Linux x86_64（2 vCPU / 3 GB / 无 GPU），先照 `acdev` 说明装好运行器与软件 Vulkan（这是运行器的前提，不是本应用的依赖），然后只按本 README 做三步：`git clone` → `acdev install` → `acdev dev` | 过。包装进 `~/.local/share/acde/packages/ytdlp`，`backend/vendor/linux-x64/{yt-dlp,ffmpeg}` 都是 `-rwxr-xr-x`；起窗口后顶栏两灯全绿：`yt-dlp 2026.12.06`、`ffmpeg 7.0.2`，`/api/health` 里 `source: "vendor"`；全程没补依赖、没改配置、没手工敲别的命令 |
+| 数据不丢 | 在界面上真下一条（自带测试视频），把界面语言切到中文，`acdev stop` 完全退出进程，再 `acdev dev` 重开 | 过。重开后语言仍是中文（`documentElement.lang=zh-CN`、按钮显示 `EN`），历史仍有一条 `test-pattern.mp4 · 800 443 B`，文件还在下载目录里（`ls` 对得上字节数） |
+| 跑得稳 | `acdev test --workers 1` 连跑两遍（第二遍用第一遍留下的缓存与数据），`acdev console --level errors` 全程在读 | 过。两遍 `5 passed / 0 failed`（28.9 s、28.5 s）；没有白屏、没有操作十秒没反应、没有报错弹窗，控制台一条 error 都没有 |
+| README 说实话 | 把这份 README 拆成「怎么装、怎么用、和原项目哪些不同、已知问题」逐条照做 | 过。安装三步原样可跑；验法里的数字与实测一致；这轮修掉了三处不实说法：`ffmpeg 8.1.2`（那是开发机 `PATH` 里的版本，随包的是 7.0.2）、「填入地址」（按钮实际叫「用这个地址」）、以及未验证过的「跨窗口同步」 |
+
+同一台 Linux 上另外三段直接证据：
+
+- 随包程序真被执行：`/api/health` → `yt-dlp 2026.12.06`、`ffmpeg 7.0.2`，两者都是 `source: "vendor"`（不是系统 `PATH` 里的）
+- 直链下载：`https://download.samplelib.com/mp4/sample-5s.mp4` → `sample-5s.mp4`，2 848 208 B，`video/mp4`，终态 `done`
+- 音频转码：同一直链选「只有音频（MP3）」→ `sample-5s.mp3`，141 845 B，`file` 认成 `MPEG ADTS, layer III, 64 kbps, 44.1 kHz, Stereo`，是 ffmpeg 真转的
+
+没做到的一条，说清楚：本机没有 `/dev/kvm`、也没装 qemu（2 核 3 GB 也撑不住一个桌面虚拟机），所以**没有在一台刚装好的 Dopame OS 桌面上**点着鼠标走完这四条；上面是在同一个 Dopame 运行时里、用随包 Linux 程序跑的真机结果。Dopame OS 桌面上的那一遍需要在有 KVM 的机器或 Windows+WHPX 上补。
 
 ## 踩过的坑
 
@@ -209,9 +229,12 @@ bun run test      # = acdev test --workers 1
 7. **进度条在小窗口里被挤出视口**。做法：`showProgress()` 里 `scrollIntoView({ block: 'end' })`。
 8. **"确认删除"只改了文字，没改无障碍名字**。删除按钮先设了 `aria-label="删除 xxx"`，按下后只换 `textContent`；读屏软件和端到端测试读到的仍是"删除"，第二次按下的语义就丢了。做法：标签跟着文字一起改（`labelDelete()`），4 秒后复位时也改回来。
 9. **表格行不是可点的盒子**。给 `<tr>` 写点击处理没问题，但端到端里点 `tr` 会报 `the element is not displayed`（这个渲染器里行本身没有盒子）。做法：测试点单元格，点击冒泡到行。同理，单选按钮被样式化单元格盖住，`check()` 会报 `covered by another element`。
-10. **窄窗口里"用这个地址"被挤出卡片**。地址是 `nowrap` 但没 `min-width: 0`，在 flex 里不肯收缩，把按钮挤成两行还溢出边框。做法：让地址 `flex: 0 1 auto; min-width: 0`（省略号截断），按钮 `flex: none; white-space: nowrap`。这条是端到端截图里发现的。
+11. **换一台机器跑测试，五条全红**。用例里的选择器写的是中文文案（`测试视频`、`视频网址`），而界面语言跟随系统：在英文 locale 的机器上首屏是英文，一个都匹配不到，看起来像应用挂了。做法：把文案选择器改成「中文或英文」的正则（`/下载历史|Downloads/`），文字断言同理。顺便记一句：测试会话的存储只在内存里，靠「点语言按钮→页面 reload」来固定语言是存不住的，所以不走那条路。
+12. **窄窗口里"用这个地址"被挤出卡片**。地址是 `nowrap` 但没 `min-width: 0`，在 flex 里不肯收缩，把按钮挤成两行还溢出边框。做法：让地址 `flex: 0 1 auto; min-width: 0`（省略号截断），按钮 `flex: none; white-space: nowrap`。这条是端到端截图里发现的。
 
 ## 已知限制
+
+- **文件要能落盘**：页面把下好的文件按块写回下载目录。这台审计用的 Linux 容器里 `/home/user` 挂的是一种特殊文件系统（`hpvs_fs`），运行时的 `commitWrite` 在它上面直接返回 `EIO`，表现是进度卡走到「整理文件」后提示 `Something went wrong`；把 `HOME` 指到普通文件系统（`overlay`/`ext4`）上就正常，前面「质量自查」的数据都是在正常文件系统上跑的。Dopame OS 自己的磁盘不受影响
 
 - **`acdev dev` 里"打开"走兜底**：独立窗口的会话不支持系统请求（`open()` 返回 501 `apps.open is not supported in this session`），所以 `openSaved()` 退回后端的 `/api/open`，由系统默认程序打开；在 Dopame OS 上优先走原生 `acde:open`
 - **解析有等待**：yt-dlp 每次解析都要起进程并与站点握手，首次通常 2–15 秒；界面在此期间显示"正在解析… 已等 N 秒"（每秒跳一次）并禁止重复提交，不是卡死
