@@ -4,6 +4,23 @@
 
 ![解析出标题与格式](docs/screenshot-formats.png)
 
+## 安装
+
+前提只有一条：一台 x86_64 的 Dopame OS，`acdev` 1.2.3 及以上已在 `PATH`。**不需要**系统里装 yt-dlp 或 ffmpeg，**不需要**改任何配置文件，也没有别的依赖——两个程序都在仓库里随包带。
+
+```sh
+git clone https://github.com/0x00-Migration/app-ytdlp-whuaying.git
+cd app-ytdlp-whuaying
+acdev install
+```
+
+`acdev install` 先跑 `acdev build`，再把包装进 `~/.local/share/acde/packages/ytdlp`（它会先复制到临时目录再整体替换，不会留下半个包）。装完在应用启动器里打开「yt-dlp 下载器」即可；开发时也可以用 `acdev dev` 直接起窗口。
+
+- 安装不联网下载任何东西（116 MB 的 yt-dlp 与 ffmpeg 都在仓库里）；只有 `git clone` 和真正去解析、下载视频时才需要网络
+- 装完先看顶栏两个状态灯：`yt-dlp 2026.12.06` 与 `ffmpeg 8.1.2`，说明随包程序跑起来了；灯是红的就把鼠标停上去看原因（后端 `/api/health` 也直接给出 `source: vendor|path` 与错误原文）
+- 数据在 `~/.local/share/acde/`（页面的 `localStorage`、后端数据、应用私有文件）；`acdev uninstall ytdlp --keep-data` 只卸载程序，历史与设置都留着
+- 想重新打包：改完代码再 `acdev install` 一次即可，不需要先手工 `build`
+
 ## 原项目
 
 - 地址：<https://github.com/yt-dlp/yt-dlp>
@@ -82,7 +99,7 @@
 
    ![下载历史](docs/screenshot-history.png)
 
-**离线也能验 1–3 条**：右侧"测试视频"标签里有两个自带片子（`test-pattern.mp4` 12 秒 800 KB、`countdown.mp4` 8 秒 110 KB），点"填入地址"后走的是应用内的离线路径——后端识别同源样例地址，视频走本地复制，音频走 ffmpeg 转 MP3，不需要外网。这也是清单里"现场没有网络时用自带视频验证"的要求。
+**离线也能验 1–3 条**：右侧"测试视频"标签里有两个自带片子（`test-pattern.mp4` 12 秒 800 KB、`countdown.mp4` 8 秒 110 KB），点每张卡右下角的"用这个地址"后走的是应用内的离线路径——后端识别同源样例地址，视频走本地复制，音频走 ffmpeg 转 MP3，不需要外网。这也是清单里"现场没有网络时用自带视频验证"的要求。
 
 ```sh
 # 复核 MP3 是不是真 MP3（把路径换成实际的下载目录）
@@ -94,11 +111,11 @@ ffprobe -v error -show_entries format=format_name,duration,bit_rate \
 
 原项目没有的，都能在界面上点到：
 
-- **内置离线测试视频**：两个自带片子（含封面、时长、分辨率），无网也能走完解析、下载、转 MP3。→ 右侧"测试视频"标签，任一行的"填入地址"。
-- **下载历史**：跨窗口同步（`localStorage`）、显示体积与时间、"打开"、"删除"（二次确认）、同名自动加 `(2)`。→ 右侧"下载历史"标签。
+- **内置离线测试视频**：两个自带片子（含封面、时长、分辨率），无网也能走完解析、下载、转 MP3。→ 右侧"测试视频"标签，每张卡右下角"用这个地址"。
+- **下载历史**：写在 `localStorage`（`ytdlp.history`，最多 200 条），显示体积与时间、"打开"、"删除"（二次确认）、同名自动加 `(2)`；关掉应用再打开还在。→ 右侧"下载历史"标签。
 - **格式归并**：上游 `-J` 对同一站点会给几十条编码组合，这里按分辨率归并成少数几行，普通用户不用懂 `bv*+ba`。
-- **引擎自检**：顶栏两个状态灯显示 yt-dlp 与 ffmpeg 的版本，以及它们是随包带的还是系统里的（`/api/health`）。
-- **双语与主题**：中英文切换（按系统语言默认），深浅色随系统。
+- **引擎自检**：顶栏两个状态灯显示 yt-dlp 与 ffmpeg 能不能跑、版本是多少；鼠标停上去看它来自随包还是 `PATH`，跑不起来时显示错误原文（都来自 `/api/health`）。
+- **双语与主题**：中英文切换（首次按系统语言，切换后写进 `localStorage`，关掉再开还是这个语言），深浅色随系统。
 
 ## 总管
 
@@ -197,7 +214,7 @@ bun run test      # = acdev test --workers 1
 ## 已知限制
 
 - **`acdev dev` 里"打开"走兜底**：独立窗口的会话不支持系统请求（`open()` 返回 501 `apps.open is not supported in this session`），所以 `openSaved()` 退回后端的 `/api/open`，由系统默认程序打开；在 Dopame OS 上优先走原生 `acde:open`
-- **解析有等待**：yt-dlp 每次解析都要起进程并与站点握手，首次通常 2–15 秒；界面在此期间保持"正在解析…"且禁止重复提交
+- **解析有等待**：yt-dlp 每次解析都要起进程并与站点握手，首次通常 2–15 秒；界面在此期间显示"正在解析… 已等 N 秒"（每秒跳一次）并禁止重复提交，不是卡死
 - **需要登录或强风控的站点**（YouTube 等）在没有 cookie 的环境里会失败，错误原文（`ERROR: …`）会显示在表单下方，不做美化掩盖
 - 平台没有 `crypto.subtle`、Service Worker、`confirm()`，因此所有对话框都是页面内自绘的
 - 未做：播放器内预览、批量队列、代理设置、cookie 导入（`--cookies-from-browser` 在沙箱里未必可用，故未接）

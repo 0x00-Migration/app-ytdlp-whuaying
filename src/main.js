@@ -59,7 +59,11 @@ function renderHealth(data) {
     chip.className = 'chip'
     chip.dataset.state = info?.ok ? 'ok' : 'bad'
     chip.textContent = info?.version ? `${label} ${info.version}` : label
-    if (!info?.ok) chip.title = info?.detail ?? ''
+    // Where the program came from matters when something is wrong: the packaged one, or one
+    // found on PATH because the package did not carry it.
+    chip.title = info?.ok
+      ? (info.source === 'vendor' ? t('engineBundled') : t('enginePath'))
+      : (info?.detail ?? '')
     engines.append(chip)
   }
 }
@@ -441,6 +445,12 @@ async function probe(url) {
   if (!value || state.busy) return
   $('#probe').disabled = true
   setMessage(t('probing'), 'info')
+  // A probe on a real site takes seconds of handshake. Counting them out is what tells the
+  // user the app is working rather than stuck.
+  const startedAt = Date.now()
+  const ticker = setInterval(() => {
+    setMessage(t('probingSeconds', { value: Math.round((Date.now() - startedAt) / 1000) }), 'info')
+  }, 1000)
   try {
     const info = await probeUrl(value)
     state.info = info
@@ -453,6 +463,7 @@ async function probe(url) {
   } catch (error) {
     setMessage(describeError(error))
   } finally {
+    clearInterval(ticker)
     $('#probe').disabled = false
   }
 }
