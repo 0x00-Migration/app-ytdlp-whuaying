@@ -243,6 +243,7 @@ bun run test      # = acdev test --workers 1
 - 平台没有 `crypto.subtle`、Service Worker、`confirm()`，因此所有对话框都是页面内自绘的
 - 未做：播放器内预览、批量队列、代理设置、cookie 导入（`--cookies-from-browser` 在沙箱里未必可用，故未接）
 
+- **在 Windows 主机上用 `acdev vm` 验真机时踩到的两个坑（2026-12-07 实测，记录在此免得下一个人重走）**：这台机器是 Windows 10 家庭版 19045，Windows Hypervisor Platform 不向客户机暴露 AVX2，而 Dopame OS 的内核是 x86-64-v3，`acdev vm start` 直接报 `the guest CPU lacks avx, avx2, fma, xsave`，开完功能重启一次也没用。绕法是让 QEMU 走纯软件模拟：把 `ACDEV_QEMU_DIR` 指向一个目录，里面放 `share\edk2-x86_64-code.fd`、`share\edk2-i386-vars.fd` 和一个同名的转接壳，壳把 `-accel whpx` 换成 `-accel tcg` 再转给真正的 `qemu-system-x86_64.exe`。这样客户机能起来——登录页、`tester` 登录、桌面 54 秒加载完成，应用列表里有「yt-dlp 下载器」、点开界面正常、随包 ffmpeg 报 `7.0.2 · source: vendor`；但软件模拟下随包 yt-dlp 起得太慢，客户机内 `/api/health` 是 `spawnSync … ETIMEDOUT`，四条核心功能在那个客户机里跑不完（`acdev test --vm` 也因此拿不到应用窗口）。想在真机 Dopame OS 上做完四条验收，请换能透传 AVX2 的机器：Win11 + WHPX，或 Linux + KVM。
 ## 隐私
 
 不联网上报任何东西，没有遥测与统计。网址只交给随包的 yt-dlp 去请求；文件只写进 `downloads`（不可写时退回应用私有目录）。下载内容请遵守来源站点的条款与版权。
