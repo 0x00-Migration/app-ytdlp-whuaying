@@ -215,6 +215,7 @@ bun run test      # = acdev test --workers 1
 
 - **`acdev dev` 里"打开"走兜底**：独立窗口的会话不支持系统请求（`open()` 返回 501 `apps.open is not supported in this session`），所以 `openSaved()` 退回后端的 `/api/open`，由系统默认程序打开；在 Dopame OS 上优先走原生 `acde:open`
 - **解析有等待**：yt-dlp 每次解析都要起进程并与站点握手，首次通常 2–15 秒；界面在此期间显示"正在解析… 已等 N 秒"（每秒跳一次）并禁止重复提交，不是卡死
+- **`docs/` 里的三张截图是迁移早期的版本**：布局、按钮文案、格式表与历史的功能都和现在一致，但之后改过的细节（速度空位显示 `—`、样例卡按钮不再换行、删除确认保留）截图里没有，以实际界面为准
 - **需要登录或强风控的站点**（YouTube 等）在没有 cookie 的环境里会失败，错误原文（`ERROR: …`）会显示在表单下方，不做美化掩盖
 - 平台没有 `crypto.subtle`、Service Worker、`confirm()`，因此所有对话框都是页面内自绘的
 - 未做：播放器内预览、批量队列、代理设置、cookie 导入（`--cookies-from-browser` 在沙箱里未必可用，故未接）
